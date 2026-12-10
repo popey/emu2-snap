@@ -28,8 +28,12 @@ assembles our own 8086 DOS COM program. It reads two input bytes, computes 42,
 writes and reopens a DOS file, prints the result, and returns through DOS.
 A second run swaps the operands; wrong, short and missing input exercise
 failure exit statuses. Missing executable handling and CLI help are also checked.
-All fixture files live in a temporary directory in the test user's home.
-Evidence and the tested snap are retained together in the CI artifact.
+Generated DOS inputs and outputs live in a temporary directory in the test user's
+home. The source fixture stays in `scripts/fixtures/probe.S`; retained fixture and
+output copies go to `test-results/` alongside the other CI evidence.
+The tested snap and evidence are uploaded together. Validation guards also run
+under Python optimization (`-O`) and reject mismatched metadata, failed commands
+and incorrect DOS output.
 
 `python3 scripts/installed-test.py --binary /path/to/emu2` rehearses the DOS
 fixture against a native build; it does not establish installed snap acceptance.

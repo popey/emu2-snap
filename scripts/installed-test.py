@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import yaml
+from validation import require, validate_metadata
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--binary', type=Path, help='Native rehearsal only')
@@ -29,9 +30,9 @@ try:
     if not args.binary:
         root = Path('/snap/emu2/current')
         meta = yaml.safe_load((root / 'meta/snap.yaml').read_text())
-        assert (meta['name'], meta['version'], meta['base'], meta['confinement']) == ('emu2', recipe['version'], 'core24', 'strict')
+        validate_metadata(meta, recipe)
         source = (root / 'usr/share/emu2/source-commit').read_text().strip()
-        assert source == recipe['parts']['emu2']['source-commit']
+        require(source == recipe['parts']['emu2']['source-commit'], 'installed source commit differs from recipe')
         report.update(source_commit=source, version=meta['version'], binary_sha256=sha(root / 'emu2'))
         report['checks'].append({'name': 'installed metadata and source identity'})
     fixture = repo / 'scripts/fixtures/probe.S'
@@ -50,28 +51,28 @@ try:
             (evidence / f'{name}.stdout').write_bytes(p.stdout)
             (evidence / f'{name}.stderr').write_bytes(p.stderr)
             report['checks'].append({'name': name, 'exit': p.returncode, 'expected_exit': expected_exit})
-            assert p.returncode == expected_exit, (name, p.returncode, p.stderr)
+            require(p.returncode == expected_exit, f'{name}: exit {p.returncode}, expected {expected_exit}: {p.stderr!r}')
             return p.stdout + p.stderr
 
         help_text = run('help', ['-h'])
-        assert b'emu2' in help_text.lower() and b'Usage' in help_text, help_text
+        require(b'emu2' in help_text.lower() and b'Usage' in help_text, f'unexpected help: {help_text!r}')
         for label, operands in [('first', b'\x06\x07'), ('reopen', b'\x07\x06')]:
             (work / 'INPUT.BIN').write_bytes(operands)
-            assert run(label, ['PROBE.COM']) == b'42\r\n'
-            assert (work / 'output.txt').read_bytes() == b'42\r\n'
+            require(run(label, ['PROBE.COM']) == b'42\r\n', f'{label}: unexpected DOS output')
+            require((work / 'output.txt').read_bytes() == b'42\r\n', f'{label}: incorrect output file bytes')
             (evidence / f'{label}-OUTPUT.TXT').write_bytes((work / 'output.txt').read_bytes())
             (work / 'output.txt').unlink()
         (work / 'INPUT.BIN').write_bytes(b'\x05\x07')
-        assert run('wrong-product', ['PROBE.COM'], 11) == b''
-        assert not (work / 'output.txt').exists()
+        require(run('wrong-product', ['PROBE.COM'], 11) == b'', 'wrong-product: unexpected output')
+        require(not (work / 'output.txt').exists(), 'invalid input created an output file')
         (work / 'INPUT.BIN').write_bytes(b'\x06')
-        assert run('short-input', ['PROBE.COM'], 11) == b''
-        assert not (work / 'output.txt').exists()
+        require(run('short-input', ['PROBE.COM'], 11) == b'', 'short-input: unexpected output')
+        require(not (work / 'output.txt').exists(), 'invalid input created an output file')
         (work / 'INPUT.BIN').unlink()
-        assert run('missing-input', ['PROBE.COM'], 12) == b''
-        assert not (work / 'output.txt').exists()
+        require(run('missing-input', ['PROBE.COM'], 12) == b'', 'missing-input: unexpected output')
+        require(not (work / 'output.txt').exists(), 'invalid input created an output file')
         missing = run('missing-program', ['MISSING.COM'], 1)
-        assert b'MISSING.COM' in missing, missing
+        require(b'MISSING.COM' in missing, f'missing program diagnostic: {missing!r}')
     report['passed'] = True
 finally:
     (evidence / 'result.json').write_text(json.dumps(report, indent=2) + '\n')
