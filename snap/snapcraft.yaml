@@ -1,5 +1,5 @@
 name: emu2
-adopt-info: emu2
+version: v2021.01-162-g9d8698d
 summary: emu2 - A simple text-mode x86 + DOS emulator
 description: |
   This is a simple DOS emulator for the Linux text console, supporting basic
@@ -23,19 +23,14 @@ parts:
   emu2:
     plugin: make
     source: https://github.com/dmsc/emu2.git
+    source-commit: 9d8698d06e67359bc8b230c2d19d5b1503e60819
     build-packages:
       - gcc
     override-pull: |
       craftctl default
-      last_committed_tag="$(git describe --tags --abbrev=0)"
-      last_released_tag="$(snap info $CRAFT_PROJECT_NAME | awk '$1 == "latest/beta:" { print $2 }')"
-      # If the latest tag from the upstream project has not been released to
-      # beta, build that tag instead of main.
-      if [ "${last_committed_tag}" != "${last_released_tag}" ]; then
-        git fetch
-        git checkout "${last_committed_tag}"
-      fi
-      craftctl set version="$(git describe --tags)"
+      test "$(git rev-parse HEAD)" = 9d8698d06e67359bc8b230c2d19d5b1503e60819
     override-build: |
       make
-      cp emu2 README.md LICENSE $CRAFT_PART_INSTALL
+      cp emu2 README.md LICENSE "$CRAFT_PART_INSTALL/"
+      install -d "$CRAFT_PART_INSTALL/usr/share/emu2"
+      git rev-parse HEAD > "$CRAFT_PART_INSTALL/usr/share/emu2/source-commit"
